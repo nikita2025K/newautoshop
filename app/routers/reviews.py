@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlmodel import Session, select
 
 from app.db.database import engine
@@ -21,9 +21,19 @@ def add_review(product_id: int, r: ReviewCreate, user=Depends(get_current_user))
         return review
 
 @router.get("/products/{product_id}", response_model=list[ReviewOut])
-def list_reviews(product_id: int):
+def list_reviews(
+    product_id: int,
+    page: int = Query(1, ge=1, description="Номер страницы (начиная с 1)"),
+    size: int = Query(10, ge=1, le=100, description="Количество элементов на странице (от 1 до 100)")
+):
     with Session(engine) as session:
-        statement = select(Review).where(Review.product_id == product_id)
+        offset = (page - 1) * size
+        statement = (
+            select(Review)
+            .where(Review.product_id == product_id)
+            .offset(offset)
+            .limit(size)
+        )
         return session.exec(statement).all()
 
 @router.put("/{review_id}", response_model=ReviewOut)

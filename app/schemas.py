@@ -1,5 +1,5 @@
 from typing import Optional, List, Literal
-from pydantic import BaseModel, EmailStr, validator, root_validator, Field
+from pydantic import BaseModel, EmailStr, validator, root_validator, Field, ValidationError
 from datetime import datetime
 from decimal import Decimal, ROUND_HALF_UP
 import logging
@@ -185,4 +185,32 @@ class ProfileUpdate(BaseModel):
 
     @validator("full_name")
     def strip_full_name(cls, v):
-        return v.strip() if isinstance(v, str) else v
+        if v is not None and isinstance(v, str):
+            stripped = v.strip()
+            if stripped == "":
+                raise ValueError("Имя не может быть пустой строкой")
+            return stripped
+        return v
+
+    @validator("email")
+    def validate_email_if_present(cls, v):
+        if v is not None and isinstance(v, str):
+            if v.strip() == "":
+                raise ValueError("Email не может быть пустой строкой")
+        return v
+
+    @root_validator
+    def check_at_least_one_field(cls, values):
+        full_name = values.get("full_name")
+        email = values.get("email")
+        
+        if full_name is None and email is None:
+            raise ValueError("Должно быть заполнено хотя бы одно поле для обновления профиля")
+        
+        if full_name is not None and full_name.strip() == "":
+            raise ValueError("Имя не может быть пустой строкой")
+        
+        if email is not None and email.strip() == "":
+            raise ValueError("Email не может быть пустой строкой")
+            
+        return values
